@@ -1,3 +1,7 @@
+function setResult(message) {
+  document.getElementById("scanResult").textContent = message;
+}
+
 function normalizeText(value) {
   return String(value || "")
     .toLowerCase()
@@ -6,47 +10,111 @@ function normalizeText(value) {
     .trim();
 }
 
-function countLetter(word, letter) {
-  return [...word].filter(char => char === letter).length;
+function normalizeLetter(value) {
+  return normalizeText(value).charAt(0);
 }
 
-function wordMatchesConstraints(word, constraints) {
+function formatProgressWord(columnCount, correctPositions) {
+  const word = Array(columnCount).fill("_");
+
+  if (!correctPositions || correctPositions.length === 0) {
+    return word.join(" ");
+  }
+
+  for (const item of correctPositions) {
+    if (!item.position || !item.letter) continue;
+
+    word[item.position - 1] = item.letter.toUpperCase();
+  }
+
+  return word.join(" ");
+}
+
+function formatDisabledLetters(disabledLetters) {
+  if (!disabledLetters || disabledLetters.length === 0) {
+    return "Aucune lettre absente détectée.";
+  }
+
+  return disabledLetters.join(" ");
+}
+
+function formatMisplacedLetters(misplacedPositions) {
+  if (!misplacedPositions || misplacedPositions.length === 0) {
+    return "Aucune lettre mal placée détectée.";
+  }
+
+  return misplacedPositions
+    .map(item => `${item.letter} pas en ${item.forbiddenPosition}`)
+    .join(", ");
+}
+
+function formatCorrectPositions(correctPositions) {
+  if (!correctPositions || correctPositions.length === 0) {
+    return "Aucune position validée.";
+  }
+
+  return correctPositions
+    .map(item => `${item.letter} en ${item.position}`)
+    .join(", ");
+}
+
+function getKnownLetters(correctPositions, misplacedPositions) {
+  const knownLetters = new Set();
+
+  for (const item of correctPositions || []) {
+    knownLetters.add(normalizeLetter(item.letter));
+  }
+
+  for (const item of misplacedPositions || []) {
+    knownLetters.add(normalizeLetter(item.letter));
+  }
+
+  return knownLetters;
+}
+
+function wordMatchesConstraints(word, response) {
   const normalizedWord = normalizeText(word);
 
-  if (normalizedWord.length !== constraints.wordLength) {
+  if (normalizedWord.length !== response.columnCount) {
     return false;
   }
 
-  const pattern = constraints.knownPattern;
+  for (const item of response.correctPositions || []) {
+    const letter = normalizeLetter(item.letter);
+    const index = item.position - 1;
 
-  for (let i = 0; i < pattern.length; i++) {
-    if (pattern[i] !== "." && normalizedWord[i] !== pattern[i]) {
+    if (normalizedWord[index] !== letter) {
       return false;
     }
   }
 
-  for (let i = 0; i < constraints.presentNotAt.length; i++) {
-    const forbiddenAtPosition = constraints.presentNotAt[i] || [];
+  for (const item of response.misplacedPositions || []) {
+    const letter = normalizeLetter(item.letter);
+    const index = item.forbiddenPosition - 1;
 
-    if (forbiddenAtPosition.includes(normalizedWord[i])) {
-      return false;
-    }
-  }
-
-  for (const letter of constraints.includedLetters) {
     if (!normalizedWord.includes(letter)) {
       return false;
     }
-  }
 
-  for (const letter of constraints.excludedLetters) {
-    if (normalizedWord.includes(letter)) {
+    if (normalizedWord[index] === letter) {
       return false;
     }
   }
 
-  for (const [letter, minCount] of Object.entries(constraints.minCounts || {})) {
-    if (countLetter(normalizedWord, letter) < minCount) {
+  const knownLetters = getKnownLetters(
+    response.correctPositions,
+    response.misplacedPositions
+  );
+
+  for (const disabledLetter of response.disabledLetters || []) {
+    const letter = normalizeLetter(disabledLetter);
+
+    // Sécurité : si une lettre est connue comme présente, on ne l'exclut pas.
+    if (knownLetters.has(letter)) {
+      continue;
+    }
+
+    if (normalizedWord.includes(letter)) {
       return false;
     }
   }
@@ -54,74 +122,29 @@ function wordMatchesConstraints(word, constraints) {
   return true;
 }
 
-function scoreWord(word, constraints) {
-  const normalizedWord = normalizeText(word);
-  const uniqueLetters = new Set(normalizedWord);
-
-  let score = uniqueLetters.size * 3;
-
-  for (const letter of constraints.includedLetters) {
-    if (normalizedWord.includes(letter)) {
-      score += 8;
-    }
+function findPossibleWords(response) {
+  if (!Array.isArray(WORDS)) {
+    return [];
   }
 
-  for (let i = 0; i < constraints.knownPattern.length; i++) {
-    if (constraints.knownPattern[i] !== "." && normalizedWord[i] === constraints.knownPattern[i]) {
-      score += 12;
-    }
-  }
-
-  return score;
-}
-
-function solveFromConstraints(constraints) {
   return WORDS
-    .map(normalizeText)
-    .filter(word => wordMatchesConstraints(word, constraints))
-    .map(word => ({
-      word,
-      score: scoreWord(word, constraints)
-    }))
-    .sort((a, b) => b.score - a.score || a.word.localeCompare(b.word))
-    .slice(0, 30);
+    .filter(word => wordMatchesConstraints(word, response))
+    .map(word => normalizeText(word))
+    .sort((a, b) => a.localeCompare(b));
 }
 
-function renderConstraints(scanResult) {
-  const output = document.getElementById("constraintsOutput");
-
-  if (!scanResult.constraints) {
-    output.textContent = "Aucune contrainte détectée.";
-    return;
+function formatPossibleWords(possibleWords) {
+  if (!possibleWords || possibleWords.length === 0) {
+    return "Aucun mot possible trouvé dans la liste.";
   }
 
-  output.textContent = JSON.stringify(scanResult.constraints, null, 2);
-}
-
-function renderResults(results) {
-  const list = document.getElementById("results");
-  list.innerHTML = "";
-
-  if (!results || results.length === 0) {
-    const li = document.createElement("li");
-    li.textContent = "Aucun mot trouvé.";
-    list.appendChild(li);
-    return;
-  }
-
-  for (const result of results) {
-    const li = document.createElement("li");
-    li.textContent = `${result.word} — score ${result.score}`;
-    list.appendChild(li);
-  }
-}
-
-function setStatus(message) {
-  document.getElementById("statusBox").textContent = message;
+  return possibleWords
+    .slice(0, 30)
+    .join(", ");
 }
 
 async function scanCurrentTab() {
-  setStatus("Scan en cours...");
+  setResult("Scan en cours...");
 
   const [tab] = await chrome.tabs.query({
     active: true,
@@ -129,41 +152,45 @@ async function scanCurrentTab() {
   });
 
   if (!tab?.id) {
-    setStatus("Impossible de trouver l’onglet actif.");
+    setResult("Impossible de trouver l’onglet actif.");
     return;
   }
 
-  if (!tab.url || !tab.url.includes("tusmo.xyz")) {
-    setStatus("Ouvre d’abord une page Tusmo, puis relance le scan.");
-    return;
-  }
-
-  chrome.tabs.sendMessage(tab.id, { type: "GET_TUSMO_GRID" }, response => {
+  chrome.tabs.sendMessage(tab.id, { type: "GET_MOTUS_GRID_INFO" }, response => {
     if (chrome.runtime.lastError) {
-      setStatus("Content script non chargé. Recharge la page Tusmo puis réessaie.");
+      setResult("Impossible de scanner la page. Recharge Tusmo puis réessaie.");
       return;
     }
 
-    if (!response) {
-      setStatus("Aucune réponse de la page Tusmo.");
+    if (!response || response.columnCount === null) {
+      setResult("Nombre de lettres introuvable.");
       return;
     }
 
-    renderConstraints(response);
-
-    if (!response.constraints) {
-      setStatus(`Scan terminé, mais aucune grille exploitable. Cases candidates trouvées : ${response.cellsFound}.`);
-      renderResults([]);
-      return;
-    }
-
-    const results = solveFromConstraints(response.constraints);
-
-    setStatus(
-      `Scan OK : ${response.cellsFound} cases trouvées, ${response.rows.length} lignes détectées, ${results.length} suggestions.`
+    const progressWord = formatProgressWord(
+      response.columnCount,
+      response.correctPositions
     );
 
-    renderResults(results);
+    const disabledLetters = formatDisabledLetters(response.disabledLetters);
+    const correctPositions = formatCorrectPositions(response.correctPositions);
+    const misplacedLetters = formatMisplacedLetters(response.misplacedPositions);
+
+    const possibleWords = findPossibleWords(response);
+    const possibleWordsText = formatPossibleWords(possibleWords);
+
+    const resultText = [
+      progressWord,
+      "",
+      `Lettres absentes : ${disabledLetters}`,
+      `Positions validées : ${correctPositions}`,
+      `Lettres mal placées : ${misplacedLetters}`,
+      "",
+      `Mots possibles (${possibleWords.length}) :`,
+      possibleWordsText
+    ].join("\n");
+
+    setResult(resultText);
   });
 }
 

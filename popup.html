@@ -5,26 +5,12 @@
   <title>Tusmo Helper</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
-<body>
-  <main>
-    <h1>Tusmo Helper</h1>
+<body class="popup">
+  <h1>Tusmo Helper</h1>
 
-    <button id="scanBtn">Scanner la grille</button>
+  <button id="scanBtn">Scanner</button>
 
-    <section id="statusBox">
-      Ouvre une partie Tusmo, puis clique sur scanner.
-    </section>
-
-    <section>
-      <h2>Contraintes détectées</h2>
-      <pre id="constraintsOutput">Aucune donnée.</pre>
-    </section>
-
-    <section>
-      <h2>Suggestions</h2>
-      <ul id="results"></ul>
-    </section>
-  </main>
+  <pre id="scanResult">Aucun scan effectué.</pre>
 
   <script src="words.js"></script>
   <script src="popup.js"></script>
