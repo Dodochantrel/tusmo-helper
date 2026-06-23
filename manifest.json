@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Tusmo Helper",
-  "version": "1.1.0",
-  "description": "Assistant local qui lit la grille Tusmo visible et propose des mots candidats.",
-  "permissions": ["activeTab"],
+  "version": "1.0.0",
+  "description": "Assistant Tusmo",
+  "permissions": ["activeTab", "storage"],
   "host_permissions": [
-    "https://www.tusmo.xyz/*"
+    "https://www.tusmo.xyz/*",
+    "https://random-word-api.herokuapp.com/*"
   ],
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "Tusmo Helper"
+    "default_popup": "popup.html"
   },
   "content_scripts": [
     {

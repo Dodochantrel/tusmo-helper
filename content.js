@@ -11,7 +11,10 @@ function getDisabledKeys() {
 function isCorrectLetter(content) {
   if (!content) return false;
 
-  return content.classList.contains("r");
+  return (
+    content.classList.contains("r") ||
+    content.classList.contains("bg-blue-primary")
+  );
 }
 
 function isMisplacedLetter(content) {

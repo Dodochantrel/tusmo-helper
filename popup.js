@@ -17,11 +17,7 @@ function normalizeLetter(value) {
 function formatProgressWord(columnCount, correctPositions) {
   const word = Array(columnCount).fill("_");
 
-  if (!correctPositions || correctPositions.length === 0) {
-    return word.join(" ");
-  }
-
-  for (const item of correctPositions) {
+  for (const item of correctPositions || []) {
     if (!item.position || !item.letter) continue;
 
     word[item.position - 1] = item.letter.toUpperCase();
@@ -109,7 +105,6 @@ function wordMatchesConstraints(word, response) {
   for (const disabledLetter of response.disabledLetters || []) {
     const letter = normalizeLetter(disabledLetter);
 
-    // Sécurité : si une lettre est connue comme présente, on ne l'exclut pas.
     if (knownLetters.has(letter)) {
       continue;
     }
@@ -122,24 +117,107 @@ function wordMatchesConstraints(word, response) {
   return true;
 }
 
-function findPossibleWords(response) {
-  if (!Array.isArray(WORDS)) {
-    return [];
+function scoreWord(word) {
+  const commonLetters = "esaitnrulodcmpvqfbghjxyzkw";
+  const uniqueLetters = [...new Set(word)];
+
+  return uniqueLetters.reduce((score, letter) => {
+    const index = commonLetters.indexOf(letter);
+
+    if (index === -1) {
+      return score;
+    }
+
+    return score + (commonLetters.length - index);
+  }, 0);
+}
+
+function getCacheKey(length) {
+  return `api_words_fr_length_${length}`;
+}
+
+async function getCachedWords(length) {
+  const cacheKey = getCacheKey(length);
+
+  return new Promise(resolve => {
+    chrome.storage.local.get([cacheKey], result => {
+      const cache = result[cacheKey];
+
+      if (!cache) {
+        resolve(null);
+        return;
+      }
+
+      const oneDay = 24 * 60 * 60 * 1000;
+      const isExpired = Date.now() - cache.createdAt > oneDay;
+
+      if (isExpired) {
+        resolve(null);
+        return;
+      }
+
+      resolve(cache.words);
+    });
+  });
+}
+
+async function saveCachedWords(length, words) {
+  const cacheKey = getCacheKey(length);
+
+  return new Promise(resolve => {
+    chrome.storage.local.set({
+      [cacheKey]: {
+        createdAt: Date.now(),
+        words
+      }
+    }, resolve);
+  });
+}
+
+async function fetchWordsFromApi(length) {
+  const cachedWords = await getCachedWords(length);
+
+  if (cachedWords) {
+    return cachedWords;
   }
 
-  return WORDS
+  const url = `https://random-word-api.herokuapp.com/word?lang=fr&length=${length}&number=10000`;
+
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error("Erreur pendant l'appel à l'API de mots.");
+  }
+
+  const data = await response.json();
+
+  const words = [...new Set(
+    data
+      .map(normalizeText)
+      .filter(word => /^[a-z]+$/.test(word))
+      .filter(word => word.length === length)
+  )];
+
+  await saveCachedWords(length, words);
+
+  return words;
+}
+
+async function findPossibleWords(response) {
+  const words = await fetchWordsFromApi(response.columnCount);
+
+  return words
     .filter(word => wordMatchesConstraints(word, response))
-    .map(word => normalizeText(word))
-    .sort((a, b) => a.localeCompare(b));
+    .sort((a, b) => scoreWord(b) - scoreWord(a) || a.localeCompare(b));
 }
 
 function formatPossibleWords(possibleWords) {
   if (!possibleWords || possibleWords.length === 0) {
-    return "Aucun mot possible trouvé dans la liste.";
+    return "Aucun mot possible trouvé avec l'API.";
   }
 
   return possibleWords
-    .slice(0, 30)
+    .slice(0, 50)
     .join(", ");
 }
 
@@ -156,7 +234,7 @@ async function scanCurrentTab() {
     return;
   }
 
-  chrome.tabs.sendMessage(tab.id, { type: "GET_MOTUS_GRID_INFO" }, response => {
+  chrome.tabs.sendMessage(tab.id, { type: "GET_MOTUS_GRID_INFO" }, async response => {
     if (chrome.runtime.lastError) {
       setResult("Impossible de scanner la page. Recharge Tusmo puis réessaie.");
       return;
@@ -167,30 +245,44 @@ async function scanCurrentTab() {
       return;
     }
 
-    const progressWord = formatProgressWord(
-      response.columnCount,
-      response.correctPositions
-    );
+    try {
+      const progressWord = formatProgressWord(
+        response.columnCount,
+        response.correctPositions
+      );
 
-    const disabledLetters = formatDisabledLetters(response.disabledLetters);
-    const correctPositions = formatCorrectPositions(response.correctPositions);
-    const misplacedLetters = formatMisplacedLetters(response.misplacedPositions);
+      const disabledLetters = formatDisabledLetters(response.disabledLetters);
+      const correctPositions = formatCorrectPositions(response.correctPositions);
+      const misplacedLetters = formatMisplacedLetters(response.misplacedPositions);
 
-    const possibleWords = findPossibleWords(response);
-    const possibleWordsText = formatPossibleWords(possibleWords);
+      setResult([
+        progressWord,
+        "",
+        `Lettres absentes : ${disabledLetters}`,
+        `Positions validées : ${correctPositions}`,
+        `Lettres mal placées : ${misplacedLetters}`,
+        "",
+        "Appel API en cours..."
+      ].join("\n"));
 
-    const resultText = [
-      progressWord,
-      "",
-      `Lettres absentes : ${disabledLetters}`,
-      `Positions validées : ${correctPositions}`,
-      `Lettres mal placées : ${misplacedLetters}`,
-      "",
-      `Mots possibles (${possibleWords.length}) :`,
-      possibleWordsText
-    ].join("\n");
+      const possibleWords = await findPossibleWords(response);
+      const possibleWordsText = formatPossibleWords(possibleWords);
 
-    setResult(resultText);
+      const resultText = [
+        progressWord,
+        "",
+        `Lettres absentes : ${disabledLetters}`,
+        `Positions validées : ${correctPositions}`,
+        `Lettres mal placées : ${misplacedLetters}`,
+        "",
+        `Mots possibles (${possibleWords.length}) :`,
+        possibleWordsText
+      ].join("\n");
+
+      setResult(resultText);
+    } catch (error) {
+      setResult(`Erreur : ${error.message}`);
+    }
   });
 }
 
