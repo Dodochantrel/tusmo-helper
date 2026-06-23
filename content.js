@@ -124,6 +124,15 @@ function getMotusGridInfo() {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  for (const k in window) {
+    if (typeof window[k] === "object") {
+      try {
+        if (JSON.stringify(window[k]).includes("word")) {
+          console.log("FOUND:", k);
+        }
+      } catch {}
+    }
+  }
   if (message.type === "GET_MOTUS_GRID_INFO") {
     const gridInfo = getMotusGridInfo();
 
@@ -133,5 +142,57 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       misplacedPositions: gridInfo ? gridInfo.misplacedPositions : [],
       disabledLetters: gridInfo ? gridInfo.disabledLetters : []
     });
+  } else if (message.type === "TYPE_WORD") {
+    const word = message.word.toLowerCase();
+
+    let i = 0;
+
+    const interval = setInterval(() => {
+      if (i >= word.length) {
+        clearInterval(interval);
+
+        document.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "Enter",
+          code: "Enter",
+          bubbles: true
+        }));
+
+        document.dispatchEvent(new KeyboardEvent("keyup", {
+          key: "Enter",
+          code: "Enter",
+          bubbles: true
+        }));
+
+        return;
+      }
+
+      const letter = word[i];
+
+      document.dispatchEvent(new KeyboardEvent("keydown", {
+        key: letter,
+        code: "Key" + letter.toUpperCase(),
+        bubbles: true
+      }));
+
+      document.dispatchEvent(new KeyboardEvent("keyup", {
+        key: letter,
+        code: "Key" + letter.toUpperCase(),
+        bubbles: true
+      }));
+
+      window.dispatchEvent(new KeyboardEvent("keydown", {
+        key: letter,
+        code: "Key" + letter.toUpperCase(),
+        bubbles: true
+      }));
+
+      window.dispatchEvent(new KeyboardEvent("keyup", {
+        key: letter,
+        code: "Key" + letter.toUpperCase(),
+        bubbles: true
+      }));
+
+      i++;
+    }, 120);
   }
 });

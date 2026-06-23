@@ -22,8 +22,9 @@
   },
 
   "content_scripts": [{
-      "matches": ["https://www.tusmo.xyz/*"],
+      "matches": ["*://tusmo.xyz/*", "*://www.tusmo.xyz/*"],
       "js": ["content.js"],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "all_frames": true
   }]
 }

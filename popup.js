@@ -195,17 +195,11 @@ async function getWords(length) {
       text
         .split("\n")
         .slice(1)
-
         .map(line => line.split("\t")[0])
-
         .map(normalizeText)
-
         .filter(word => /^[a-z]+$/.test(word))
-
     )];
-
   }
-
 
   return lexiqueCache.filter(
     word => word.length === length
@@ -260,9 +254,10 @@ function setPossibleWords(words) {
 
     item.className = "possibleWord";
     item.textContent = word.toUpperCase();
+    item.dataset.word = word;
 
-    item.addEventListener("click", () => {
-      sendWordToTusmo(word);
+    item.addEventListener("click", (e) => {
+      sendWordToTusmo(e.currentTarget.dataset.word);
     });
 
     container.appendChild(item);
@@ -331,3 +326,12 @@ async function scanCurrentTab() {
 }
 
 document.getElementById("scanBtn").addEventListener("click", scanCurrentTab);
+
+function sendWordToTusmo(word) {
+  chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+    chrome.tabs.sendMessage(tab.id, {
+      type: "TYPE_WORD",
+      word
+    });
+  });
+}

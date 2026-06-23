@@ -56,3 +56,8 @@
   border-radius: 6px;
   font-weight: bold;
 }
+
+.possibleWord {
+  cursor: pointer;
+  user-select: none;
+}
