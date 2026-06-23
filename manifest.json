@@ -2,20 +2,28 @@
   "manifest_version": 3,
   "name": "Tusmo Helper",
   "version": "1.0.0",
-  "description": "Assistant Tusmo",
-  "permissions": ["activeTab", "storage"],
-  "host_permissions": [
-    "https://www.tusmo.xyz/*",
-    "https://random-word-api.herokuapp.com/*"
+
+  "permissions": [
+    "activeTab",
+    "storage"
   ],
+
+  "host_permissions": [
+    "https://www.tusmo.xyz/*"
+  ],
+
+  "web_accessible_resources": [{
+      "resources": ["Lexique383.tsv"],
+      "matches": ["<all_urls>"]
+  }],
+
   "action": {
     "default_popup": "popup.html"
   },
-  "content_scripts": [
-    {
+
+  "content_scripts": [{
       "matches": ["https://www.tusmo.xyz/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
-    }
-  ]
+  }]
 }

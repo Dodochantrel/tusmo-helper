@@ -1,3 +1,5 @@
+let lexiqueCache = null;
+
 function setResult(message) {
   document.getElementById("scanResult").textContent = message;
 }
@@ -174,37 +176,45 @@ async function saveCachedWords(length, words) {
   });
 }
 
-async function fetchWordsFromApi(length) {
-  const cachedWords = await getCachedWords(length);
+async function getWords(length) {
 
-  if (cachedWords) {
-    return cachedWords;
+  if (!lexiqueCache) {
+
+    const response = await fetch(
+      chrome.runtime.getURL("Lexique383.tsv")
+    );
+
+    if (!response.ok) {
+      throw new Error("Impossible de charger Lexique383.");
+    }
+
+    const text = await response.text();
+
+    lexiqueCache = [...new Set(
+
+      text
+        .split("\n")
+        .slice(1)
+
+        .map(line => line.split("\t")[0])
+
+        .map(normalizeText)
+
+        .filter(word => /^[a-z]+$/.test(word))
+
+    )];
+
   }
 
-  const url = `https://random-word-api.herokuapp.com/word?lang=fr&length=${length}&number=10000`;
 
-  const response = await fetch(url);
+  return lexiqueCache.filter(
+    word => word.length === length
+  );
 
-  if (!response.ok) {
-    throw new Error("Erreur pendant l'appel à l'API de mots.");
-  }
-
-  const data = await response.json();
-
-  const words = [...new Set(
-    data
-      .map(normalizeText)
-      .filter(word => /^[a-z]+$/.test(word))
-      .filter(word => word.length === length)
-  )];
-
-  await saveCachedWords(length, words);
-
-  return words;
 }
 
 async function findPossibleWords(response) {
-  const words = await fetchWordsFromApi(response.columnCount);
+  const words = await getWords(response.columnCount);
 
   return words
     .filter(word => wordMatchesConstraints(word, response))
@@ -213,12 +223,50 @@ async function findPossibleWords(response) {
 
 function formatPossibleWords(possibleWords) {
   if (!possibleWords || possibleWords.length === 0) {
-    return "Aucun mot possible trouvé avec l'API.";
+    return "Aucun mot possible trouvé.";
   }
 
   return possibleWords
     .slice(0, 50)
     .join(", ");
+}
+
+function setCurrentWord(word) {
+  const container = document.getElementById("currentWord");
+
+  container.innerHTML = "";
+
+  word.split(" ").forEach(letter => {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.textContent = letter;
+
+    container.appendChild(cell);
+  });
+}
+
+function setPossibleWords(words) {
+  const container = document.getElementById("possibleWords");
+
+  container.innerHTML = "";
+
+  if (!words.length) {
+    container.innerHTML = "<p>Aucun mot trouvé.</p>";
+    return;
+  }
+
+  words.slice(0, 10).forEach(word => {
+    const item = document.createElement("div");
+
+    item.className = "possibleWord";
+    item.textContent = word.toUpperCase();
+
+    item.addEventListener("click", () => {
+      sendWordToTusmo(word);
+    });
+
+    container.appendChild(item);
+  });
 }
 
 async function scanCurrentTab() {
@@ -250,14 +298,13 @@ async function scanCurrentTab() {
         response.columnCount,
         response.correctPositions
       );
+      setCurrentWord(progressWord);
 
       const disabledLetters = formatDisabledLetters(response.disabledLetters);
       const correctPositions = formatCorrectPositions(response.correctPositions);
       const misplacedLetters = formatMisplacedLetters(response.misplacedPositions);
 
       setResult([
-        progressWord,
-        "",
         `Lettres absentes : ${disabledLetters}`,
         `Positions validées : ${correctPositions}`,
         `Lettres mal placées : ${misplacedLetters}`,
@@ -266,17 +313,14 @@ async function scanCurrentTab() {
       ].join("\n"));
 
       const possibleWords = await findPossibleWords(response);
-      const possibleWordsText = formatPossibleWords(possibleWords);
+      setPossibleWords(possibleWords);
 
       const resultText = [
-        progressWord,
-        "",
         `Lettres absentes : ${disabledLetters}`,
         `Positions validées : ${correctPositions}`,
         `Lettres mal placées : ${misplacedLetters}`,
         "",
-        `Mots possibles (${possibleWords.length}) :`,
-        possibleWordsText
+        `Nombre de mots possibles : ${possibleWords.length}`
       ].join("\n");
 
       setResult(resultText);

@@ -6,11 +6,18 @@
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body class="popup">
-  <h1>Tusmo Helper</h1>
+  <div>
+    <h1 class="title">Tusmo Helper</h1>
+    <span class="subtitle">L'aide ultime pour Tusmo</span>
+  </div>
 
-  <button id="scanBtn">Scanner</button>
+  <button id="scanBtn" class="button">Scanner</button>
+
+  <div id="currentWord" class="currentWord"></div>
 
   <pre id="scanResult">Aucun scan effectué.</pre>
+
+  <div id="possibleWords" class="possibleWords"></div>
 
   <script src="popup.js"></script>
 </body>
