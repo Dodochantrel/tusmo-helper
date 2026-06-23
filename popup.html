@@ -9,29 +9,16 @@
   <main>
     <h1>Tusmo Helper</h1>
 
-    <label>
-      Taille du mot
-      <input id="wordLength" type="number" min="2" max="20" value="6" />
-    </label>
+    <button id="scanBtn">Scanner la grille</button>
 
-    <label>
-      Lettres connues
-      <input id="knownPattern" type="text" placeholder="ex: M..S.." />
-      <small>Utilise un point `.` pour les lettres inconnues.</small>
-    </label>
+    <section id="statusBox">
+      Ouvre une partie Tusmo, puis clique sur scanner.
+    </section>
 
-    <label>
-      Lettres présentes
-      <input id="includedLetters" type="text" placeholder="ex: AER" />
-      <small>Lettres présentes dans le mot, position inconnue.</small>
-    </label>
-
-    <label>
-      Lettres interdites
-      <input id="excludedLetters" type="text" placeholder="ex: PTL" />
-    </label>
-
-    <button id="solveBtn">Trouver les mots</button>
+    <section>
+      <h2>Contraintes détectées</h2>
+      <pre id="constraintsOutput">Aucune donnée.</pre>
+    </section>
 
     <section>
       <h2>Suggestions</h2>

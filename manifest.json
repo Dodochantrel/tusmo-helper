@@ -1,10 +1,21 @@
 {
   "manifest_version": 3,
   "name": "Tusmo Helper",
-  "version": "1.0.0",
-  "description": "Assistant local pour proposer des mots candidats à partir d'indices.",
+  "version": "1.1.0",
+  "description": "Assistant local qui lit la grille Tusmo visible et propose des mots candidats.",
+  "permissions": ["activeTab"],
+  "host_permissions": [
+    "https://www.tusmo.xyz/*"
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Tusmo Helper"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.tusmo.xyz/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
 }

@@ -1,5 +1,5 @@
 body {
-  width: 320px;
+  width: 360px;
   margin: 0;
   font-family: Arial, sans-serif;
   background: #f7f7f7;
@@ -15,36 +15,33 @@ h1 {
 }
 
 h2 {
-  font-size: 16px;
-  margin-top: 16px;
-}
-
-label {
-  display: block;
-  margin-bottom: 12px;
-  font-weight: bold;
-}
-
-input {
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: 4px;
-  padding: 8px;
-  font-size: 14px;
-}
-
-small {
-  display: block;
-  margin-top: 3px;
-  color: #555;
-  font-weight: normal;
+  font-size: 15px;
+  margin: 16px 0 8px;
 }
 
 button {
   width: 100%;
-  padding: 9px;
+  padding: 10px;
   cursor: pointer;
   font-weight: bold;
+}
+
+#statusBox {
+  margin-top: 12px;
+  padding: 8px;
+  background: white;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+pre {
+  white-space: pre-wrap;
+  background: white;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  max-height: 140px;
+  overflow: auto;
 }
 
 ul {
@@ -52,5 +49,5 @@ ul {
 }
 
 li {
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
