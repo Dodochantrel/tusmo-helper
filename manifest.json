@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Tusmo Helper",
+  "version": "1.0.0",
+  "description": "Assistant local pour proposer des mots candidats à partir d'indices.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Tusmo Helper"
+  }
+}
